@@ -208,7 +208,6 @@ class Player(cache_model.CacheModel):
     STARTED_ERROR = "started_error"
     STARTED_SONG = "started_song"
     FINISHED = "finished"
-    COULD_NOT_PLAY = "could_not_play"
     PAUSED = "paused"
     RESUMED = "resumed"
     UPDATED_TIMING = "updated_timing"
@@ -217,7 +216,6 @@ class Player(cache_model.CacheModel):
         (STARTED_ERROR, "Started error"),
         (STARTED_SONG, "Started song"),
         (FINISHED, "Finished"),
-        (COULD_NOT_PLAY, "Could not play"),
         (PAUSED, "Paused"),
         (RESUMED, "Resumed"),
         (UPDATED_TIMING, "Updated timing"),

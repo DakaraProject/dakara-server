@@ -189,10 +189,7 @@ class PlayerStatusSerializer(serializers.ModelSerializer):
 
         # Idle state
         if player.playlist_entry is None:
-            if event not in [
-                player.STARTED_TRANSITION,
-                player.COULD_NOT_PLAY,
-            ]:
+            if event not in [player.STARTED_TRANSITION]:
                 raise serializers.ValidationError(
                     "The '{}' event should not occur when the player is idle".format(
                         event

@@ -379,21 +379,6 @@ class PlayerStatusView(drf_generics.RetrieveUpdateAPIView):
         # continue the playlist
         send_to_channel("playlist.device", "handle_next")
 
-    def receive_could_not_play(self, playlist_entry, player):
-        """The player could not play a song."""
-        # set the playlist entry as started and already finished
-        playlist_entry.set_playing()
-        playlist_entry.set_finished()
-
-        # reset the player
-        player = models.Player.cache.create(pk=player.pk)
-
-        # log the info
-        logger.debug("The player could not play '%s'", playlist_entry)
-
-        # continue the playlist
-        send_to_channel("playlist.device", "handle_next")
-
     def receive_started_transition(self, playlist_entry, player):
         """The player started the transition of a playlist entry."""
         # set the playlist entry as started
