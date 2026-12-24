@@ -379,21 +379,6 @@ class PlayerStatusView(drf_generics.RetrieveUpdateAPIView):
         # continue the playlist
         send_to_channel("playlist.device", "handle_next")
 
-    def receive_could_not_play(self, playlist_entry, player):
-        """The player could not play a song."""
-        # set the playlist entry as started and already finished
-        playlist_entry.set_playing()
-        playlist_entry.set_finished()
-
-        # reset the player
-        player = models.Player.cache.create(pk=player.pk)
-
-        # log the info
-        logger.debug("The player could not play '%s'", playlist_entry)
-
-        # continue the playlist
-        send_to_channel("playlist.device", "handle_next")
-
     def receive_started_transition(self, playlist_entry, player):
         """The player started the transition of a playlist entry."""
         # set the playlist entry as started
@@ -405,7 +390,18 @@ class PlayerStatusView(drf_generics.RetrieveUpdateAPIView):
         player.save()
 
         # log the info
-        logger.debug("Playing transition of entry '%s'", playlist_entry)
+        logger.debug("Playing transition screen of entry '%s'", playlist_entry)
+
+    def receive_started_error(self, playlist_entry, player):
+        """The player started to display an error for a playlist entry."""
+        # update the player
+        player.in_error = True
+        player.in_transition = False
+        player.timing = timedelta(seconds=0)
+        player.save()
+
+        # log the info
+        logger.debug("Playing error screen of entry '%s'", playlist_entry)
 
     def receive_started_song(self, playlist_entry, player):
         """The player started the song of a playlist entry."""
@@ -470,8 +466,7 @@ class PlayerErrorListView(QueryParsedListMixin, drf_generics.ListCreateAPIView):
     def perform_create(self, serializer):
         """Create an error and perform other actions.
 
-        Log the error and broadcast it to the front. Then, continue the
-        playlist.
+        Log the error and broadcast it to the front.
         """
         super().perform_create(serializer)
         playlist_entry = serializer.validated_data["playlist_entry"]
@@ -479,7 +474,7 @@ class PlayerErrorListView(QueryParsedListMixin, drf_generics.ListCreateAPIView):
 
         # log the event
         logger.warning(
-            "Unable to play '%s', remove from playlist, error message: %s",
+            "Error when playing '%s': %s",
             playlist_entry,
             message,
         )

@@ -34,6 +34,10 @@ Any important notes regarding the update.
 
 ## Unreleased
 
+### Changed
+
+- In the `api/playlist/player/status/` route, the `could_not_play` event is replaced by the `started_error` event, which can occur whenever a playlist entry has started.
+
 ## 1.10.0 - 2026-08-13
 
 ### Update notes

@@ -112,7 +112,7 @@ class PlayerStatusViewTestCase(PlaylistAPITestCase):
     @freeze_time("1970-01-01 00:01:00")
     @patch("playlist.views.send_to_channel")
     def test_put_status_started_transition(self, mocked_send_to_channel):
-        """Test player started transition."""
+        """Test player started transition screen."""
         # perform the request
         response = self.client.put(
             self.url,
@@ -147,7 +147,7 @@ class PlayerStatusViewTestCase(PlaylistAPITestCase):
         # )
 
     def test_put_status_started_transition_with_timing(self):
-        """Test timing is 0 during transition."""
+        """Test timing is 0 during transition screen."""
         # perform the request
         response = self.client.put(
             self.url,
@@ -164,6 +164,78 @@ class PlayerStatusViewTestCase(PlaylistAPITestCase):
         self.assertEqual(response.data["playlist_entry"]["id"], self.pe1.id)
         self.assertFalse(response.data["paused"])
         self.assertTrue(response.data["in_transition"])
+        self.assertEqual(response.data["timing"], 0)
+
+        # assert the result
+        karaoke = Karaoke.objects.get_object()
+        player, _ = Player.cache.get_or_create(karaoke=karaoke)
+        self.assertEqual(player.timing, timedelta(0))
+
+        # assert extra fields have not been saved
+        self.assertFalse(hasattr(player, "event"))
+
+    @freeze_time("1970-01-01 00:01:00")
+    @patch("playlist.views.send_to_channel")
+    def test_put_status_started_error(self, mocked_send_to_channel):
+        """Test player started error screen."""
+        # set the player already in transition
+        self.player_play_next_song(in_transition=True)
+
+        # perform the request
+        response = self.client.put(
+            self.url,
+            data={
+                "event": "started_error",
+                "playlist_entry_id": self.pe1.id,
+                "timing": 0,
+            },
+            HTTP_AUTHORIZATION="Token " + self.get_player_token(),
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        # assert the response
+        self.assertEqual(response.data["playlist_entry"]["id"], self.pe1.id)
+        self.assertFalse(response.data["paused"])
+        self.assertTrue(response.data["in_error"])
+        self.assertFalse(response.data["in_transition"])
+        self.assertEqual(response.data["timing"], 0)
+
+        # assert the result
+        karaoke = Karaoke.objects.get_object()
+        player, _ = Player.cache.get_or_create(karaoke=karaoke)
+        now = datetime.now(tz)
+        self.assertEqual(player.playlist_entry, self.pe1)
+        self.assertFalse(player.paused)
+        self.assertEqual(player.timing, timedelta(0))
+        self.assertTrue(player.in_error)
+        self.assertEqual(player.date, now)
+
+        # # assert an event has been broadcasted to the front
+        # mocked_send_to_channel.assert_called_with(
+        #     "playlist.front", "send_player_status", {"player": player}
+        # )
+
+    def test_put_status_started_error_with_timing(self):
+        """Test timing is 0 during error screen."""
+        # set the player already in transition
+        self.player_play_next_song(in_transition=True)
+
+        # perform the request
+        response = self.client.put(
+            self.url,
+            data={
+                "event": "started_error",
+                "playlist_entry_id": self.pe1.id,
+                "timing": 2,
+            },
+            HTTP_AUTHORIZATION="Token " + self.get_player_token(),
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+        # assert the response
+        self.assertEqual(response.data["playlist_entry"]["id"], self.pe1.id)
+        self.assertFalse(response.data["paused"])
+        self.assertTrue(response.data["in_error"])
         self.assertEqual(response.data["timing"], 0)
 
         # assert the result
@@ -359,43 +431,6 @@ class PlayerStatusViewTestCase(PlaylistAPITestCase):
 
         # assert an event has been sent to the device
         mocked_send_to_channel.assert_called_with(ANY, "handle_next")
-
-    @freeze_time("1970-01-01 00:01:00")
-    @patch("playlist.views.send_to_channel")
-    def test_put_status_could_not_play(self, mocked_send_to_channel):
-        """Test event could not play."""
-        # perform the request
-        response = self.client.put(
-            self.url,
-            data={"event": "could_not_play", "playlist_entry_id": self.pe1.id},
-            HTTP_AUTHORIZATION="Token " + self.get_player_token(),
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-
-        # assert the response
-        self.assertIsNone(response.data["playlist_entry"])
-        self.assertFalse(response.data["paused"])
-        self.assertFalse(response.data["in_transition"])
-        self.assertEqual(response.data["timing"], 0)
-
-        # assert the result
-        karaoke = Karaoke.objects.get_object()
-        player, _ = Player.cache.get_or_create(karaoke=karaoke)
-        now = datetime.now(tz)
-        self.assertIsNone(player.playlist_entry)
-        self.assertFalse(player.paused)
-        self.assertEqual(player.timing, timedelta(0))
-        self.assertFalse(player.in_transition)
-        self.assertEqual(player.date, now)
-
-        # assert pe1 marked as played
-        pe1 = PlaylistEntry.objects.get(pk=self.pe1.id)
-        self.assertTrue(pe1.was_played)
-
-        # # assert an event has been broadcasted to the front
-        # mocked_send_to_channel.assert_called_with(
-        #     "playlist.front", "send_player_status", {"player": player}
-        # )
 
     def test_put_status_failed_wrong_playlist_entry(self):
         """Test to set the player status with another playlist entry."""

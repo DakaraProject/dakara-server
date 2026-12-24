@@ -124,12 +124,19 @@ class PlayerStatusSerializer(serializers.ModelSerializer):
             "date",
             "event",
             "in_transition",
+            "in_error",
             "paused",
             "playlist_entry",
             "playlist_entry_id",
             "timing",
         )
-        read_only_fields = ("paused", "in_transition", "date", "playlist_entry")
+        read_only_fields = (
+            "paused",
+            "in_transition",
+            "in_error",
+            "date",
+            "playlist_entry",
+        )
         to_update_fields = ("timing",)
 
     def to_representation(self, instance, *args, **kwargs):
@@ -182,7 +189,7 @@ class PlayerStatusSerializer(serializers.ModelSerializer):
 
         # Idle state
         if player.playlist_entry is None:
-            if event not in [player.STARTED_TRANSITION, player.COULD_NOT_PLAY]:
+            if event not in [player.STARTED_TRANSITION]:
                 raise serializers.ValidationError(
                     "The '{}' event should not occur when the player is idle".format(
                         event
@@ -195,6 +202,7 @@ class PlayerStatusSerializer(serializers.ModelSerializer):
 
         # These events can occur in any non idle state
         if event in [
+            player.STARTED_ERROR,
             player.FINISHED,
             player.PAUSED,
             player.RESUMED,
